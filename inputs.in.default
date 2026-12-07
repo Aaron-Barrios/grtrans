@@ -28,7 +28,7 @@
 /
 &emisdata
  ename='JNUTABLE',
- mbh=4.150000e+06,
+ mbh=4.140000e+06,
  nfreq=1,
  fmin=2.300000e+11,
  fmax=2.300000e+11,

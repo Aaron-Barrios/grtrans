@@ -17,7 +17,9 @@
 ! log-spaced theta_e grid.  F was computed at B=1 G, n_e=1 cm^-3, so F is
 ! numerically j_nu in cgs; the table file stores log10(F).
 !
-! Interpolation is trilinear in (log x, theta_B, log theta_e), with values
+! Interpolation is in (log x, theta_B, log theta_e): a tensor-product cubic
+! from theta_e = th_cubic up, trilinear below it with the theta_e weight linear
+! in 1/theta_e below th_inv (see both there), with values
 ! clamped at the theta_B and theta_e edges and at x_min (saturating, not
 ! extrapolating).  Above x_max (10^5) the table is continued with the shape of
 ! the ultra-relativistic thermal-synchrotron fit of Leung, Gammie & Noble
@@ -102,6 +104,14 @@
       ! a floor entry (log F <= LF_FLOOR, i.e. no emission) falls back to the
       ! linear lookup.  th_cubic <= 0: the cubic everywhere; huge: never.
       real(kind=8) :: th_cubic = 1d0
+
+      ! Below theta_e = th_inv the linear lookup's theta_e weight is linear in
+      ! 1/theta_e instead of log theta_e.  In cold gas each line falls off as
+      ! the Boltzmann factor of its slowest resonant electrons,
+      ! exp[-(gamma_min(x, theta_B) - 1)/theta_e], so at fixed x and theta_B
+      ! log F ~ B - A/theta_e is linear in 1/theta_e and curves strongly in
+      ! log theta_e.  th_inv <= 0: log theta_e everywhere.
+      real(kind=8) :: th_inv = 1d0
       real(kind=8), parameter :: LF_FLOOR = -290d0
 
       contains
@@ -232,6 +242,12 @@
            fb = fb*(nthb-1) - (ith-1)
            ite = min(int(ft*(nte-1))+1, nte-1)
            ft = ft*(nte-1) - (ite-1)
+           ! cold gas: the theta_e weight linear in 1/theta_e (th_inv); outside
+           ! the axis the clamped weight above stands
+           if (te < th_inv .and. te > te_axis(1) .and. te < te_axis(nte)) then
+              ft = clamp01((1d0/te - 1d0/te_axis(ite)) &
+                   /(1d0/te_axis(ite+1) - 1d0/te_axis(ite)))
+           endif
 
            ! on-disk layout (0-based): offset = (i*nthb + j)*nte + k,
            ! i = x, j = theta_B, k = theta_e  (x slowest, theta_e fastest)
