@@ -6,7 +6,7 @@ outside driver that writes the APERTURE fluid binaries (§5), rewrites
 `inputs.in` before each trace (§2), runs grtrans and reads `grtrans.out`
 (§11); this guide describes only what grtrans sees of it. It is written from
 the code and cites it as
-`file:line` (line numbers checked against the code of 2026-10-25); paths are
+`file:line` (line numbers checked against the code of 12/8/26); paths are
 in this repository. Line numbers drift: search for the routine name when
 one does not match.
 
@@ -39,20 +39,20 @@ Build: `make grtrans libgrtrans pgrtrans`.
 | Step | What happens | Where |
 |---|---|---|
 | Start | read `files.in`, then the `inputs.in` namelists | `grtrans_program.f90:7-13`, `read_inputs.f90:59-87` |
-| Cameras | frequencies, inclination, one camera per (frequency, mass-rate, inclination, time) | `pgrtrans.f90:87-119`, `:144-146` |
-| Fluid | read the APERTURE binary once | `pgrtrans.f90:174` → `fluid.f90:203-204` → `fluid_model_aperture.f90:145-242` |
-| Pixels | per-pixel constants of motion, all rays at once | `pgrtrans.f90:194-197` → `geodesics.f90:64-111` → `geokerr_wrapper.f:1` |
-| Ray loop | OpenMP over rays | `pgrtrans.f90:224-235` → `grtrans_driver` |
+| Cameras | frequencies, inclination, one camera per (frequency, mass-rate, inclination, time) | `pgrtrans.f90:88-120`, `:145-147` |
+| Fluid | read the APERTURE binary once | `pgrtrans.f90:176` → `fluid.f90:203-204` → `fluid_model_aperture.f90:194-327` |
+| Pixels | per-pixel constants of motion, all rays at once | `pgrtrans.f90:196-199` → `geodesics.f90:64-111` → `geokerr_wrapper.f:1` |
+| Ray loop | OpenMP over rays | `pgrtrans.f90:231-242` → `grtrans_driver` |
 | Geodesic | sample points of this ray | `grtrans_driver.f90:107` → `geodesics.f90` → `GEOKERR` (`geokerr_wrapper.f:357-604`) |
-| Fluid at samples | interpolate the binary at every sample | `grtrans_driver.f90:150` → `fluid_model_aperture.f90:345-505` |
+| Fluid at samples | interpolate the binary at every sample | `grtrans_driver.f90:150` → `fluid_model_aperture.f90:467-630` |
 | Comoving frame | redshift $g$ and field angle $\theta_B$ per sample | `grtrans_driver.f90:152-154` → `kerr.f90:586-730` |
 | To cgs | $n_e$, $B$, $\Theta_e$ | `grtrans_driver.f90:189` → `fluid.f90:999-1036` |
-| Per frequency | comoving $\nu$, emissivity and absorption | `grtrans_driver.f90:201-202` → `emis.f90:550-551` → `jnu_table.f90:457-514` |
-| Invariants | $j\,g^2$, $\alpha/g$, normalization | `grtrans_driver.f90:260-263`, `emis.f90:859-866` |
-| Transfer | `explin` along the ray | `grtrans_driver.f90:269` → `radtrans_integrate.f90:910-992` |
-| Refinement | optional, off by default | `grtrans_driver.f90:277-279`, `:591-883` |
-| Extras | emission-weighted averages | `grtrans_driver.f90:281-407` |
-| Store | pixel column of the camera | `grtrans_driver.f90:444-460`; written by `camera.f90:322-341` |
+| Per frequency | comoving $\nu$, emissivity and absorption | `grtrans_driver.f90:201-202` → `emis.f90:550-551` → `jnu_table.f90:469-526` |
+| Invariants | $j\,g^2$, $\alpha/g$, normalization | `grtrans_driver.f90:260-263`, `emis.f90:858-865` |
+| Transfer | `explin` along the ray | `grtrans_driver.f90:269` → `radtrans_integrate.f90:908-990` |
+| Refinement | optional, off by default | `grtrans_driver.f90:277-279`, `:590-882` |
+| Extras | emission-weighted averages | `grtrans_driver.f90:281-406` |
+| Store | pixel column of the camera | `grtrans_driver.f90:443-460`; written by `camera.f90:322-341` |
 
 One geodesic and one fluid lookup serve every frequency of a camera
 (`grtrans_driver.f90:133-202`), so several frequencies in one run cost little
@@ -79,7 +79,7 @@ a scratch directory. Both set:
 | `extra=1` | 21 extra slots (§11) | — |
 | `iname` | integrator (`explin`) | test harness only; the driver keeps `explin` |
 | `refine_on` (and `refine_*`) | adaptive refinement (§10) | the driver's refinement switch (off by default) |
-| `fdfile` (`&harm`) | the fluid binary; read by the APERTURE model (`fluid.f90:148`, `fluid_model_aperture.f90:198-213`); at most 100 characters (`fluid.f90:62`), so the test harness links it under a short name. A name ending in `.lst` is a list of binaries traced in one run (§5, "Several binaries in one run") | — |
+| `fdfile` (`&harm`) | the fluid binary; read by the APERTURE model (`fluid.f90:148`, `fluid_model_aperture.f90:257-275`); at most 100 characters (`fluid.f90:62`), so the test harness links it under a short name. A name ending in `.lst` is a list of binaries traced in one run (§5, "Several binaries in one run") | — |
 
 Fixed in `inputs.in` and used: `standard=1` (geokerr camera at "infinity"),
 `nrotype=2` (rectangular grid), `fname='APERTURE'`, `ename='JNUTABLE'`,
@@ -88,7 +88,7 @@ Fixed in `inputs.in` and used: `standard=1` (geokerr camera at "infinity"),
 binaries when it traces several in one run, §5).
 
 Inert for APERTURE: `phi0` (the model reads only $r$, $\theta$;
-`fluid_model_aperture.f90:378-379`), `uin` (never passed to GEOKERR;
+`fluid_model_aperture.f90:504-505`), `uin` (never passed to GEOKERR;
 `geodesics.f90:226`), `rcut` (circular grids only), `dt`, `mdotmin/max`, and
 `sigcut` in `&fluiddata` (`convert_fluidvars_aperture` never reads it, as its
 comment and the one in `inputs.in` say; the APERTURE cut comes from the
@@ -139,7 +139,7 @@ lies exactly at `uout`, at a turning point or at the horizon.
   (decreasing along the array: index 1 is at `uout`, the last sample has
   $\lambda=0$) and the photon momentum $k^\mu$ (`geodesics.f90:333-364`).
   $\phi$ and $t$ are 0: GEOKERR runs in a λ-only mode
-  (`geokerr_wrapper.f:3776-3803`, set by `pgrtrans.f90:193` before the
+  (`geokerr_wrapper.f:3804-3831`, set by `pgrtrans.f90:195` before the
   $\mu$ loop and so before any geodesic), in which `GEOPHITIME` skips the elliptic integrals of the third kind
   (Carlson $R_J$, $R_C$) that only $\phi$ and $t$ need and computes $\lambda$
   from the first- and second-kind ones exactly as the full mode does. The APERTURE fluid
@@ -159,16 +159,16 @@ cells (§14).
 Written by the binary's writer, outside grtrans, from the fluid reconstructed
 from one APERTURE dump (at full resolution, or coarse-grained over $d\times d$
 cells, §14); read once by
-`read_aperture_data` (`fluid_model_aperture.f90:145-242`). The layout is also
+`read_aperture_data` (`fluid_model_aperture.f90:194-327`). The layout is also
 given in the header of `fluid_model_aperture.f90`.
 
 - **Header** (60 bytes, `<iiidddddd`):
   magic, $n_r$, $n_\theta$, spin, $\lambda_u$, mass ratio $N$, and the
   emissivity dispatch thresholds `THETA_HYBRID`, `NTHETA_MAX`, `THETA_SYNCH`
   (0 for none). grtrans stops on a magic other than `APL7`/`APL8` and on
-  $\lambda_u\le0$ or $N\le0$ (`fluid_model_aperture.f90:156-179`), and on a
+  $\lambda_u\le0$ or $N\le0$ (`fluid_model_aperture.f90:205-228`), and on a
   spin that differs from `inputs.in` by more than $10^{-4}$
-  (`initialize_aperture_model`, `:514-520`); the
+  (`initialize_aperture_model`, `:867-873`); the
   driver also refuses it before tracing.
 - **Arrays** (float64, $\theta$ slowest, index $k=i_\theta n_r+i_r$): the axes
   $r[n_r]$, $\theta[n_\theta]$, then 14 fields: $n_e$, $\Theta_e$, $|b|$,
@@ -215,22 +215,22 @@ parameter per `mdot`, which APERTURE does not use):
 
 - **Input.** `fdfile` ending in `.lst` names a text file with one binary path
   per line (up to 1023 characters; blank lines and `#` lines skipped;
-  `read_binary_list`, `fluid_model_aperture.f90:246-281`), and `nmdot` must
-  equal their number (`pgrtrans.f90:178-182` stops otherwise). Any other
+  `read_binary_list`, `fluid_model_aperture.f90:333-403`), and `nmdot` must
+  equal their number (`pgrtrans.f90:180-184` stops otherwise). Any other
   `fdfile` is one binary.
-- **Storage.** `read_aperture_data` (`:208-242`) reads every binary into its
-  own `aperture_bin` (`:65-95`; the array `abins`, `:110`), with its own grid,
+- **Storage.** `read_aperture_data` (`:257-327`) reads every binary into its
+  own `aperture_bin` (`:106-141`; the array `abins`, `:149`), with its own grid,
   $\lambda_u$, mass ratio and σ cut (cell or per sample). Every binary's spin
-  must match the camera's (`:514-520`), and all must carry the same emissivity
-  dispatch (`THETA_HYBRID`, `NTHETA_MAX`, `THETA_SYNCH`; `:229-236`), since that
+  must match the camera's (`:867-873`), and all must carry the same emissivity
+  dispatch (`THETA_HYBRID`, `NTHETA_MAX`, `THETA_SYNCH`; `:281-289`), since that
   is one setting of `jnu_table`. 12 of the 16 arrays are kept (the |b| and
   validity arrays are skipped), $96$ bytes per cell: a $d=1$ binary takes
   about 384 MB of memory (measured), 40 of them about 15 GB.
-- **Selection.** `aperture_active` (`:115-116`), `threadprivate`, is the binary
-  `aperture_vals` (`:363-364`) and `convert_fluidvars_aperture` (through
-  `aperture_lambda_u()`, `aperture_mass_ratio()`, `:296-302`;
+- **Selection.** `aperture_active` (`:154-155`), `threadprivate`, is the binary
+  `aperture_vals` (`:489-490`) and `convert_fluidvars_aperture` (through
+  `aperture_lambda_u()`, `aperture_mass_ratio()`, `:418-424`;
   `fluid.f90:1032-1034`) use on the calling thread; `select_aperture_binary`
-  (`:285-292`) sets it.
+  (`:407-414`) sets it.
 - **Driver.** For model parameter $m$, `grtrans_driver` selects binary $m$
   and redoes the fluid at the samples and `comoving_ortho` along the same
   geodesic (`grtrans_driver.f90:147-148, 165-177`); the rest of the loop
@@ -259,43 +259,43 @@ parameter per `mdot`, which APERTURE does not use):
 
 ## 6. From a sample to the local plasma
 
-`aperture_vals` (`fluid_model_aperture.f90:345-505`) runs for all samples of
+`aperture_vals` (`fluid_model_aperture.f90:467-630`) runs for all samples of
 the ray:
 
 1. **Defaults:** every sample starts empty ($n_e=\Theta_e=|b|=0$, $u=(1,0,0,0)$,
-   $b=0$, $\beta_p=\sigma=0$; `:381-389`).
+   $b=0$, $\beta_p=\sigma=0$; `:507-515`).
 2. **The grid's edge:** samples beyond the grid, half a cell (half a step in
    $\ln r$ and $\theta$) past the outermost cell centers, stay empty; between
    the outermost centers and that edge (at the axis and at the inner and outer
    radii) the position is clamped to the box of centers for the
    interpolation, so the edge cell's values hold, while the metric uses the
-   true position (`:373-377, 391-403`).
+   true position (`:499-503, 517-529`).
 3. **Cell and weights:** on each axis the interval from the axis's mean step
    (the axes are uniform in $\ln r$ and $\theta$ up to rounding), moved to the
    one that holds the point: the same interval as bisection, in $O(1)$
-   (`grid_interval`, `:304-322`, called at `:404-405`), weights linear in $\ln r$ and $\theta$ (`:406-417`): bilinear
+   (`grid_interval`, `:426-444`, called at `:530-531`), weights linear in $\ln r$ and $\theta$ (`:532-543`): bilinear
    interpolation between the four surrounding cell centers.
-4. **Interpolated:** $n_e$ (`:419`); $\beta_p$ and $\sigma$ over the corners
+4. **Interpolated:** $n_e$ (`:545`); $\beta_p$ and $\sigma$ over the corners
    that hold fluid ($\sigma>0$), renormalized, as the cut of step 5 tests
-   $\sigma$ (`:420-440`), kept even where the sample
-   ends up empty, for the extras; if $n_e\le0$ the sample stays empty (`:441`).
+   $\sigma$ (`:546-565`), kept even where the sample
+   ends up empty, for the extras; if $n_e\le0$ the sample stays empty (`:566`).
 5. **Per-sample cut** (`APL8` only): $\sigma$ is re-averaged over the corners
    with $\sigma>0$ only (cells with no pair particles, invalid cells and
    field-free cells are left out); if that average exceeds the cut the whole
-   sample stays empty, not only its density (`:442-461`).
+   sample stays empty, not only its density (`:567-586`).
 6. **Temperature:** $\Theta_e=\max(\sum w\,n_e\Theta_e,0)/n_e$, a
-   density-weighted interpolation (`:462-465`).
+   density-weighted interpolation (`:587-590`).
 7. **Velocity and field:** $u^\mu$ as the electron current over the density,
    $\sum w\,n_eu^\mu/\sum w\,n_e$, so the velocity is the electrons' mean as
-   $\Theta_e$ is their mean temperature (`:467-472`; interpolating $u^\mu$
+   $\Theta_e$ is their mean temperature (`:592-597`; interpolating $u^\mu$
    itself would give a dense hot cell's electrons the velocity of a nearly
-   empty neighbor); $b^\mu$ component by component (`:474-477`),
+   empty neighbor); $b^\mu$ component by component (`:599-602`),
    Kerr–Schild. There is no validity gate: empty and cut cells contribute 0 to
-   $n_e$, $n_e\Theta_e$ and $n_eu^\mu$ but keep their $b$ (comment, `:338-342`).
-8. **To Boyer–Lindquist** (`uks2ubl`, `kerr.f90:131-144`; `:483-488`, the metric
+   $n_e$, $n_e\Theta_e$ and $n_eu^\mu$ but keep their $b$ (comment, `:460-464`).
+8. **To Boyer–Lindquist** (`uks2ubl`, `kerr.f90:131-144`; `fluid_model_aperture.f90:608-613`, the metric
    evaluated once), then
    normalized: $u\to u/\sqrt{-u\cdot u}$, $b\to b+(b\cdot u)u$ (so $b\cdot u=0$),
-   $|b|=\sqrt{b\cdot b}$ (`:490-504`). A sample whose $u$ is not timelike is
+   $|b|=\sqrt{b\cdot b}$ (`:615-629`). A sample whose $u$ is not timelike is
    emptied.
 
 Then `convert_fluidvars_aperture` (`fluid.f90:999-1036`) makes the cgs values:
@@ -363,45 +363,45 @@ and projects the photon momentum on it:
 
 `ename='JNUTABLE'` selects the APERTURE emissivity (`emis.f90:364-370, 452`):
 `calc_emissivity` calls `hybrid_emissivity(nu', n, B, theta_B, Theta_e)`
-(`emis.f90:550-551` → `jnu_table.f90:457-514`), which splits the samples into
-three branches, and leaves the rest empty (`:465-485`):
+(`emis.f90:550-551` → `jnu_table.f90:469-526`), which splits the samples into
+three branches, and leaves the rest empty (`:477-497`):
 
 | Branch | Where | What |
 |---|---|---|
-| Cyclotron | $\Theta_e<{\tt THETA\_HYBRID}=5\times10^{-3}$ and $(\nu/\nu_B)\Theta_e\le{\tt NTHETA\_MAX}=0.1$, $n_e>0$, $\Theta_e>0$ | `cyclotron_emis.f90`: a sum of Gaussian lines centered at $n\nu_B[1-(n+\tfrac32)\Theta_e]$ (the relativistic mass shift) of width $n\nu_B\sqrt{\Theta_e\max(\lvert\cos\theta_B\rvert,10^{-4})^2+(n+\tfrac32)\Theta_e^2}$ (Doppler and mass shift), harmonics up to $\min(\nu/\nu_B+20,\,2/(e^2\Theta_e))$ (`cyclotron_emis.f90:85-128`) |
-| Synchrotron fit | above the table's largest $\Theta_e$ ($4.6\times10^4$; `THETA_SYNCH` unset) | Leung, Gammie & Noble (2011), with the exact $K_2(1/\Theta)$ (`besselk2`, a trapezoid sum of its integral, $\sim10^{-14}$ relative) and $\max(\lvert\sin\theta_B\rvert,10^{-6})$ (`synch_emissivity`, `besselk2`, `jnu_table.f90:404-455`); a `THETA_SYNCH` below 1 is warned about, since the fit is ultrarelativistic |
+| Cyclotron | $\Theta_e<{\tt THETA\_HYBRID}=5\times10^{-3}$ and $(\nu/\nu_B)\Theta_e\le{\tt NTHETA\_MAX}=0.1$, $n_e>0$, $\Theta_e>0$ | `cyclotron_emis.f90`: a sum of Gaussian lines centered at $n\nu_B[1-(n+\tfrac32)\Theta_e]$ (the relativistic mass shift) of width $n\nu_B\sqrt{\Theta_e\max(\lvert\cos\theta_B\rvert,10^{-4})^2+(n+\tfrac32)\Theta_e^2}$ (Doppler and mass shift), harmonics up to $\min(\nu/\nu_B+20,\,2/(e^2\Theta_e))$ (`cyclotron_emis.f90:88-131`) |
+| Synchrotron fit | above the table's largest $\Theta_e$ ($4.6\times10^4$; `THETA_SYNCH` unset) | Leung, Gammie & Noble (2011), with the exact $K_2(1/\Theta)$ (`besselk2`, a trapezoid sum of its integral, $\sim10^{-14}$ relative) and $\max(\lvert\sin\theta_B\rvert,10^{-6})$ (`synch_emissivity`, `besselk2`, `jnu_table.f90:416-467`); a `THETA_SYNCH` below 1 is warned about, since the fit is ultrarelativistic |
 | Table | everything else with $n_e>0$ and $\Theta_e>0$ | interpolation of $\log_{10}F$: tensor-product Catmull-Rom cubic over the $4\times4\times4$ neighboring entries for $\Theta_e\ge$ `th_cubic` $=1$ (linear in an axis's edge interval; the trilinear value where a neighbor is at the $-300$ floor), trilinear below with the $\Theta_e$ weight linear in $1/\Theta_e$ (`th_inv` $=1$; a cold line goes as $e^{-(\gamma_{\min}-1)/\Theta_e}$); a linear lookup alone is low by 2.0–2.4% at 230 GHz. The $x$ axis is piecewise log-uniform (443 entries, 144 per decade between 0.1 and 30, from $10^{-6}$): its interval is found by bisection, and the cubic in $x$ is used only inside a uniform run |
-| None | $n_e\le0$ or $\Theta_e\le0$ | $j=\alpha=0$ (`:474-485`) |
+| None | $n_e\le0$ or $\Theta_e\le0$ | $j=\alpha=0$ (`jnu_table.f90:482-496`) |
 
 The thresholds come from the binary header (`set_hybrid_dispatch`,
-`jnu_table.f90:386-402`, called at `fluid_model_aperture.f90:231`), written
+`jnu_table.f90:398-414`, called at `fluid_model_aperture.f90:326`), written
 by the binary's writer from the pipeline's settings.
 
 **The table** (`jnu_table.bin`, built outside grtrans by an exact thermal
 emissivity code evaluated at every entry): header `JNUT`, $n_x$, $n_{\theta_B}$, $n_\Theta$, the
 three axes, then $\log_{10}F(x,\theta_B,\Theta_e)$ with $x$ slowest, where $F$ is
 $j_\nu$ at $B=1$ G, $n_e=1\,{\rm cm^{-3}}$ and $x=\nu/\nu_B$; the sample gets
-$j_\nu=n_eB\,10^{\log F}$ (`jnu_table.f90:293`). The production table is
+$j_\nu=n_eB\,10^{\log F}$ (`jnu_table.f90:305`). The production table is
 $443\times13\times87$: $x\in[10^{-6},10^5]$, 144 per
 decade between 0.1 and 30 and 10 per decade elsewhere; $\theta_B\in[0.02,\pi/2]$
 linear; $\Theta_e\in[7.17\times10^{-5},4.6\times10^4]$, uniform in $\log$.
-The lookup (`jnu_table_emissivity`, `:169-311`) finds the $x$ interval by
-bisection (`x_interval`, `:315-331`) and the $\theta_B$ and $\Theta_e$
+The lookup (`jnu_table_emissivity`, `:175-323`) finds the $x$ interval by
+bisection (`x_interval`, `:327-343`) and the $\theta_B$ and $\Theta_e$
 intervals from their uniform spacing, then interpolates as in the table row
-above (`:229-291`). Clamps: $\theta_B$ folded into $[0,\pi/2]$ (`:184-187`);
+above (`:235-303`). Clamps: $\theta_B$ folded into $[0,\pi/2]$ (`:190-193`);
 $x<10^{-6}$ uses the first column; a $\Theta_e$ outside the axis gets the
-edge value, with one warning per run and edge (`:190-228`); above $x=10^5$
-the edge value is scaled by the ratio of the synchrotron shape (`:294-299`).
+edge value, with one warning per run and edge (`:196-234`); above $x=10^5$
+the edge value is scaled by the ratio of the synchrotron shape (`:306-311`).
 63670 of the 501033 entries are at the $-300$ floor (no emission below the
 fundamental at low $\Theta_e$); the floor does not affect the images.
-`JNU_TABLE_PATH` overrides the file (`:124-126`); the test harness clears it.
+`JNU_TABLE_PATH` overrides the file (`:130-132`); the test harness clears it.
 
 **Absorption** is Kirchhoff's, $\alpha_\nu=j_\nu/B_\nu(T_e)$ with
 $kT_e=\Theta_em_ec^2$: full Planck in the table and fit branches
-(`jnu_table.f90:301-309, 361-371, 430-431`), Rayleigh–Jeans in the cyclotron
-branch (`cyclotron_emis.f90:130-137`). A sample with $n_e>0$ and
+(`jnu_table.f90:313-321, 373-383, 442-443`), Rayleigh–Jeans in the cyclotron
+branch (`cyclotron_emis.f90:133-140`). A sample with $n_e>0$ and
 $\Theta_e=0$ (the writer's floor) goes to no branch and gets $j=\alpha=0$
-(`jnu_table.f90:474-485`). A NaN $n_e$ or $\Theta_e$
+(`jnu_table.f90:482-496`). A NaN $n_e$ or $\Theta_e$
 still reaches the table, so the NaN stays visible (§12).
 
 Only Stokes $I$ is carried (`nvals=1`, `e%neq=1`; `emis.f90:366-370`); with
@@ -410,21 +410,21 @@ Only Stokes $I$ is carried (`nvals=1`, `e%neq=1`; `emis.f90:366-370`); with
 ## 9. Radiative transfer
 
 - **Invariants.** `invariant_emis` multiplies $j$ by $g^2$ and divides
-  $\alpha$ by $g$ (`emis.f90:859-866`; `grtrans_driver.f90:260`), so the
+  $\alpha$ by $g$ (`emis.f90:858-865`; `grtrans_driver.f90:260`), so the
   integrator works with the observed-frame $I_\nu$ directly. The driver then
   divides $j$ by ${\tt fac}=\sum j\,(\lambda_1-\lambda)$ and multiplies
   $\alpha$ by `LBH` (lengths in cm, $GM/c^2$), and multiplies the result back
   (`:230, 263, 274`). A ray with ${\tt fac}\le0$ (no emission) is skipped
-  and stored as 0 (`:241, 430-431`).
+  and stored as 0 (`:241, 429-430`).
 - **Optical depth** runs from the camera end, a trapezoid sum of
-  $\alpha\,d\lambda$ (`emis.f90:810-823`; `grtrans_driver.f90:265-266`).
-- **`explin`** (`iname='explin'`, our addition; `radtrans_integrate.f90:910-992`):
+  $\alpha\,d\lambda$ (`emis.f90:810-822`; `grtrans_driver.f90:265-266`).
+- **`explin`** (`iname='explin'`, our addition; `radtrans_integrate.f90:908-990`):
   $I=\sum_ie^{-\tau_i}[S_i(w_0-w_1)+S_{i+1}w_1]$ with $S=j/|\alpha|$,
   $D=\tau_{i+1}-\tau_i$, $w_0=1-e^{-D}$, $w_1=(1-e^{-D}-De^{-D})/D$: exact
   for a source function linear in $\tau$ across each interval; the trapezoid
   rule on $j\,e^{-\tau}$ where $D<10^{-4}$; it stops where $\tau>700$.
   **Thick intervals are sub-stepped:** an interval with
-  $D>$ `EXPLIN_DTAU_SUB` $=0.02$ (`:30`) is split into $\lceil D/0.02\rceil$
+  $D>$ `EXPLIN_DTAU_SUB` $=0.02$ (`:29`) is split into $\lceil D/0.02\rceil$
   sub-steps with $j$ and $\alpha$ linear in $\lambda$ inside it ($\tau$ then
   quadratic, ending at $\tau_{i+1}$), each summed with the same weights.
   Without it, a single interval that is optically thick and across which
@@ -437,10 +437,10 @@ Only Stokes $I$ is carried (`nvals=1`, `e%neq=1`; `emis.f90:366-370`); with
   <1% of a trace).
 - **The others:** `lsoda` (ODE solver with `MAX_TAU = 10`, tolerances 1e-6 /
   1e-12 on the `fac`-normalized intensity, its step capped at the ray's
-  smallest sample spacing, `:27, 218-339`; a failed ray is zeroed,
+  smallest sample spacing, `:26, 217-337`; a failed ray is zeroed,
   `odepack.f90:91-95`),
   `delo` and `formal` (with one Stokes component both are the same
-  trapezoid quadrature, `:183-196, 994-998`), `lsodasph` (polarized, "under
+  trapezoid quadrature, `:183-195, 992-996`), `lsodasph` (polarized, "under
   development"). `iname` maps to `r%iflag` in `rad_trans.f90:29-41`; with
   `neq` ≠ 1 `explin` falls back to DELO. `lsoda` integrates $j$ and
   $\alpha$ linear between samples, the same model as `explin`'s sub-steps,
@@ -459,15 +459,15 @@ component (`grtrans_driver.f90:277-279`). `&refine` sets `refine_rtol`
 and frequency) (`read_inputs.f90:33-35,
 72-78`).
 
-- **Triggers** on the original intervals (`grtrans_driver.f90:641-643`): $\Delta\tau>0.5$; a
+- **Triggers** on the original intervals (`grtrans_driver.f90:640-642`): $\Delta\tau>0.5$; a
   change of `harmonic_index` where the harmonics are separate
   ($n\le2/(e^2\Theta_e)$); a jump in $j$ or $\alpha$ by more than 10×.
-  `harmonic_index` (`:777-802`) reads `tcgs` as $\Theta_e$ for APERTURE and
+  `harmonic_index` (`:776-801`) reads `tcgs` as $\Theta_e$ for APERTURE and
   as kelvin otherwise.
 - **Each level** halves the active intervals, places new points on a cubic in
-  $\lambda$ through four neighbors (`:829-845`), evaluates the full fluid →
+  $\lambda$ through four neighbors (`:828-844`), evaluates the full fluid →
   frame → emissivity chain there, and keeps splitting where the two halves
-  change the interval's contribution by more than `rtol` (`:646-713`).
+  change the interval's contribution by more than `rtol` (`:645-712`).
   Intervals behind $\tau\ge$ `tau_cut` or below `atol_frac` of the total are
   dropped. Over budget, the intervals nearest the camera are kept.
 - **What it cannot find: a hot cell between two samples.** Every trigger is
@@ -489,12 +489,12 @@ and frequency) (`read_inputs.f90:33-35,
   converged flux there and why production uses
   uniform sampling dense enough to touch the cells.
   The point budget is the ray's own samples plus `refine_max_points`
-  (`grtrans_driver.f90:628`).
+  (`grtrans_driver.f90:627`).
 - The image uses the refined points; the extras stay on the original ones
-  (`:712`, only `r%I` is replaced). Rays with fewer than four points are not refined (the cubic
-  needs four; `:627`). Statistics (stdout and `refine.out` in the working
+  (`:711`, only `r%I` is replaced). Rays with fewer than four points are not refined (the cubic
+  needs four; `:626`). Statistics (stdout and `refine.out` in the working
   directory) are initialized and written by `grtrans_main`
-  (`pgrtrans.f90:171, 247`), so the f2py path writes them too.
+  (`pgrtrans.f90:171, 257`), so the f2py path writes them too.
 
 ## 11. Outputs and the extra quantities
 
@@ -503,7 +503,7 @@ file, one block per camera: `nx, ny, nvals+nextra`; `nkey=3`; three keys
 ($n_x$, $n_y$, $\nu$); `pixloc(2, nx·ny)` ($\alpha,\beta$ interleaved);
 `pixvals(nvals+nextra, nx·ny)` (float32). The blocks follow the camera
 index `(l-1)·nfreq·nparams + (m-1)·nfreq + k` (time $l$ slowest, then model
-parameter $m$, frequency $k$ fastest; `grtrans_driver.f90:444-461`); a run
+parameter $m$, frequency $k$ fastest; `grtrans_driver.f90:443-460`); a run
 over several binaries at one frequency writes block $m$ for the $m$-th binary
 of the list, and with `nfreq` > 1 each binary's frequencies follow one another.
 The pipeline's one decoder
@@ -514,7 +514,7 @@ that fits neither is an error. It returns the first block unless asked for
 another (0-based) or for all (a list); the test harness reads one per
 binary.
 
-With `extra=1` each pixel carries 21 more values (`pgrtrans.f90:111-119`;
+With `extra=1` each pixel carries 21 more values (`pgrtrans.f90:112-120`;
 7 if `nup=1`, which the reader does not expect). Each is a line-of-sight
 average weighted by $w=j\,e^{-\tau}$ (the invariant emissivity, attenuated
 toward the camera; `grtrans_driver.f90:319`):
@@ -523,7 +523,7 @@ $\tau$; 7–14 are $\langle r\rangle$, $\langle\theta\rangle$,
 $\langle\phi\rangle$, $\langle n_e\rangle$, $\langle\Theta_e\rangle$,
 $\langle B\rangle$, $\langle2p/b^2\rangle$, $\langle{\rm sign}\cos\theta\rangle$;
 20 and 21 are the pipeline's $\langle\beta_p\rangle$ and $\langle\sigma\rangle$
-(`:330-391`). The decoder returns slots 1, 2, 7, 8, 10, 11, 12, 20
+(`:330-390`). The decoder returns slots 1, 2, 7, 8, 10, 11, 12, 20
 and 21; the stores keep 10, 11, 12, 20, 21 (`ex_n_e`, `ex_theta_e`, `ex_b`,
 `ex_beta`, `ex_sigma`) and slot 2 as `nan_samples` (§12). All of 7–14, 20, 21
 are accumulated in one pass over the ray (each is
@@ -538,24 +538,24 @@ them; byte-identical outputs).
 
 | Case | Result |
 |---|---|
-| NaN in $j$ | `fac` is NaN, the ray is skipped: pixel and extras 0, but extra slot 2 = the ray's number of NaN samples; a "NaN in emissivity" line per ray and, after the ray loop, "WARNING: N ray(s) had a NaN emissivity" on stdout (`grtrans_driver.f90:203-208, 241, 430-437`; `pgrtrans.f90:240-242`). The pipeline stores slot 2 per frame (`nan_samples`) and its sanity check counts those pixels as bad |
-| NaN only in $\alpha$ | `explin` returns NaN, "NaN in integrate!" (`radtrans_integrate.f90:210-211`); the pipeline's sanity check masks non-finite pixels |
-| No samples / geodesic failure | pixel 0 (`grtrans_driver.f90:575-584`) |
+| NaN in $j$ | `fac` is NaN, the ray is skipped: pixel and extras 0, but extra slot 2 = the ray's number of NaN samples; a "NaN in emissivity" line per ray and, after the ray loop, "WARNING: N ray(s) had a NaN emissivity" on stdout (`grtrans_driver.f90:203-208, 241, 429-436`; `pgrtrans.f90:248-250`). The pipeline stores slot 2 per frame (`nan_samples`) and its sanity check counts those pixels as bad |
+| NaN only in $\alpha$ | `explin` returns NaN, "NaN in integrate!" (`radtrans_integrate.f90:209-210`); the pipeline's sanity check masks non-finite pixels |
+| No samples / geodesic failure | pixel 0 (`grtrans_driver.f90:574-583`) |
 | `lsoda` failure | ray zeroed (`odepack.f90:91-95`) |
 | Negative or too-hot pixels | not clipped in Fortran; masked by the pipeline's sanity check |
 
 ## 13. Threads
 
-The ray loop is `!$omp parallel do schedule(guided)` (`pgrtrans.f90:224-235`;
+The ray loop is `!$omp parallel do schedule(guided)` (`pgrtrans.f90:231-242`;
 stock grtrans's `static,1` is about 5% slower, since rays differ in cost).
 Each thread owns the module state `f, r, g, e, EXTRA_QUANTS, LBH, MBH`
 (`threadprivate`, `grtrans_driver.f90:46`), the index of the fluid binary it
-traces (`aperture_active`, `fluid_model_aperture.f90:108-109`; the binaries
+traces (`aperture_active`, `fluid_model_aperture.f90:154-155`; the binaries
 themselves are shared and only read) and the integrator's work arrays;
 pixels write their own columns. The table is loaded once in a critical
-section (`jnu_table.f90:113-160`). The once-per-run flags `warned_hot` and
+section (`jnu_table.f90:119-166`). The once-per-run flags `warned_hot` and
 `warned_cold` are read atomically and set in a critical section
-(`:190-228`); the hot-edge warning is reachable only with `THETA_SYNCH` set
+(`:196-234`); the hot-edge warning is reachable only with `THETA_SYNCH` set
 above the table's largest $\Theta_e$. The NaN-ray counter `nan_rays` is
 updated atomically (`grtrans_driver.f90:206-207`); it counts (ray, frequency, binary) triples, so a list run can count a ray more than once. `calc_emissivity`
 makes four work arrays of $352$ bytes per sample in all (1.1 MB at 3200
